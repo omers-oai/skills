@@ -35,6 +35,18 @@ $skill-installer install https://github.com/openai/skills/tree/main/skills/.expe
 
 After installing a skill, restart Codex to pick up new skills.
 
+## Installing a plugin
+
+Plugins in [`plugins/`](plugins/) package one or more skills and can auto-update through Codex plugin delivery.
+
+The available plugins are listed in [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json).
+
+To use this repository as a plugin marketplace in a local checkout, add its marketplace file:
+
+```
+codex plugin marketplace add .agents/plugins/marketplace.json
+```
+
 ## License
 
 The license of an individual skill can be found directly inside the skill's directory inside the `LICENSE.txt` file.

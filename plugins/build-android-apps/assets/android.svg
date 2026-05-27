@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title>Build Android Apps</title>
+  <rect width="128" height="128" rx="24" fill="#0F172A"/>
+  <path d="M40 46h48a14 14 0 0 1 14 14v30a14 14 0 0 1-14 14H40a14 14 0 0 1-14-14V60a14 14 0 0 1 14-14Z" fill="#3DDC84"/>
+  <path d="M44 44 34 28M84 44l10-16" stroke="#3DDC84" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="49" cy="70" r="5" fill="#0F172A"/>
+  <circle cx="79" cy="70" r="5" fill="#0F172A"/>
+  <path d="M46 90h36" stroke="#0F172A" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,48 @@
+{
+  "name": "build-android-apps",
+  "version": "0.1.0",
+  "description": "Build and QA Android apps from Codex with package-neutral emulator, clone leasing, viewer, adb, screenshot, UI tree, and logcat workflows.",
+  "author": {
+    "name": "OpenAI",
+    "email": "support@openai.com",
+    "url": "https://openai.com/"
+  },
+  "homepage": "https://github.com/openai/skills/tree/main/plugins/build-android-apps",
+  "repository": "https://github.com/openai/skills/tree/main/plugins/build-android-apps",
+  "license": "Proprietary",
+  "keywords": [
+    "android",
+    "emulator",
+    "adb",
+    "qa",
+    "logcat",
+    "screenshots",
+    "ui-automation",
+    "codex"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Build Android Apps",
+    "shortDescription": "Run Android emulator QA from Codex",
+    "longDescription": "Build Android Apps packages Android app development workflows for Codex. The first bundled skills are Android Emulator QA and its local clone leasing dependency: package-neutral ways to start disposable local emulators or clones, open a browser-backed screen and logcat viewer, drive adb interactions, inspect UI trees, capture screenshots, and keep app-specific build, login, and feature-flag logic outside the generic QA layer.",
+    "developerName": "OpenAI",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/openai/skills/tree/main/plugins/build-android-apps",
+    "privacyPolicyURL": "https://openai.com/policies/row-privacy-policy/",
+    "termsOfServiceURL": "https://openai.com/policies/row-terms-of-use/",
+    "defaultPrompt": [
+      "Use $android-emulator-qa to start a fresh local Android emulator and viewer.",
+      "Use $android-emulator-qa to install this APK, launch its package, and capture screenshots and logcat.",
+      "Use $android-emulator-manager to lease a local AVD clone, then validate this Android app with $android-emulator-qa."
+    ],
+    "brandColor": "#3DDC84",
+    "composerIcon": "./assets/android.svg",
+    "logo": "./assets/android.svg",
+    "screenshots": []
+  }
+}

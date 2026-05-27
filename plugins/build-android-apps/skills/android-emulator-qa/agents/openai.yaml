@@ -1,0 +1,4 @@
+interface:
+  display_name: "Android Emulator QA"
+  short_description: "QA Android apps on local and Robo targets"
+  default_prompt: "Use $android-emulator-qa to run local or Robo-backed Android QA flows, capture UI/logcat artifacts, and validate app behavior."

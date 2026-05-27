@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android Emulator Viewer</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #1e1f22;
+  --panel: #2b2d30;
+  --line: #323438;
+  --text: #dfe1e5;
+  --muted: #969ba4;
+  --accent: #6aa6ff;
+  --device-bg: #050505;
+  --verbose: #8b949e;
+  --debug: #7aa2f7;
+  --info: #9ece6a;
+  --warn: #e0af68;
+  --error: #f7768e;
+  --assert: #bb9af7;
+  --control-bg: #1b1c1f;
+  --control-border: #4b4e55;
+}
+:root.light {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f2f3f5;
+  --line: #d7dbe1;
+  --text: #202124;
+  --muted: #68707d;
+  --accent: #1967d2;
+  --device-bg: #f8f9fa;
+  --verbose: #69707a;
+  --debug: #1a73e8;
+  --info: #188038;
+  --warn: #b06000;
+  --error: #d93025;
+  --assert: #7b1fa2;
+  --control-bg: #ffffff;
+  --control-border: #c4c9d1;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.connection-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: none;
+  padding: 7px 12px;
+  background: #b3261e;
+  color: #ffffff;
+  font-weight: 700;
+}
+.connection-banner.visible {
+  display: block;
+}
+.toolbar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+  overflow: visible;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+input, select, button {
+  height: 30px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+}
+input { padding: 0 8px; }
+.filter-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  --status-space: 48px;
+}
+.filter-wrap input {
+  width: 100%;
+  padding-right: var(--status-space);
+}
+select {
+  flex: 0 1 180px;
+  min-width: 96px;
+  max-width: 220px;
+}
+input[type="number"] {
+  flex: 0 1 180px;
+  min-width: 132px;
+  max-width: 220px;
+}
+button {
+  padding: 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toolbar .icon-button,
+.toolbar .overflow-action,
+.toolbar .log-options-wrap {
+  flex: 0 0 auto;
+}
+.icon-button {
+  position: relative;
+  display: inline-grid;
+  width: 34px;
+  place-items: center;
+  padding: 0;
+}
+.button-tooltip {
+  position: fixed;
+  z-index: 30;
+  display: none;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+  color: var(--text);
+  white-space: normal;
+  pointer-events: none;
+}
+.button-tooltip.visible {
+  display: block;
+}
+.icon-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+button.active {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: #21446f;
+}
+:root.light button.active {
+  background: #1967d2;
+}
+.status {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  max-width: 96px;
+  overflow: hidden;
+  color: var(--muted);
+  transform: translateY(-50%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#log {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 0 24px;
+}
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(220px, var(--device-size, 380px)) 6px minmax(0, 1fr);
+  height: calc(100dvh - 39px);
+  max-height: calc(100dvh - 39px);
+  min-height: 0;
+  overflow: hidden;
+}
+.viewer.top {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, min(var(--device-size, 44vh), calc(100dvh - 120px))) 6px minmax(0, 1fr);
+}
+.viewer.hide-device {
+  grid-template-columns: 0 0 minmax(0, 1fr);
+}
+.viewer.top.hide-device {
+  grid-template-rows: 0 0 minmax(0, 1fr);
+}
+.viewer.hide-log {
+  grid-template-columns: minmax(220px, 1fr) 0 0;
+}
+.viewer.top.hide-log {
+  grid-template-rows: minmax(0, 1fr) 0 0;
+}
+.viewer.hide-device .log-section {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.viewer.hide-log .device-section {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.viewer.hide-device.hide-log {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.viewer.hide-device .device-section,
+.viewer.hide-log .log-section,
+.viewer.hide-device .splitter,
+.viewer.hide-log .splitter,
+.viewer.hide-device.hide-log .splitter {
+  display: none;
+}
+.device-section,
+.log-section {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.device-section {
+  grid-column: 1;
+  grid-row: 1;
+}
+.splitter {
+  grid-column: 2;
+  grid-row: 1;
+}
+.log-section {
+  grid-column: 3;
+  grid-row: 1;
+}
+.viewer.top .device-section {
+  grid-column: 1;
+  grid-row: 1;
+}
+.viewer.top .splitter {
+  grid-column: 1;
+  grid-row: 2;
+}
+.viewer.top .log-section {
+  grid-column: 1;
+  grid-row: 3;
+}
+.device-toolbar {
+  display: flex;
+  min-height: 47px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  overflow: visible;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.device-toolbar .icon-button,
+.device-toolbar .overflow-action,
+.device-toolbar .device-options-wrap,
+.device-toolbar .divider {
+  flex: 0 0 auto;
+}
+.device-toolbar .divider {
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+}
+.window-bar {
+  display: flex;
+  height: 39px;
+  gap: 8px;
+  align-items: center;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.window-bar .spacer {
+  flex: 1;
+}
+.window-button {
+  width: auto;
+  min-width: 34px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+.window-button svg {
+  flex: 0 0 auto;
+}
+.splitter {
+  background: var(--line);
+  cursor: col-resize;
+}
+.viewer.top .splitter {
+  cursor: row-resize;
+}
+.device-pane {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background: var(--device-bg);
+  outline: none;
+}
+.device-pane:focus-visible,
+.device-pane.keyboard-focused {
+  box-shadow: none;
+}
+.device-pane:focus-visible #screen,
+.device-pane.keyboard-focused #screen {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.connecting-state {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  color: var(--muted);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08),
+    0 -1px 0 rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+:root.light .connecting-state {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95),
+    0 -1px 0 rgba(0, 0, 0, 0.12);
+}
+.connecting-state.hidden {
+  display: none;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--muted);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.connecting-state.error .spinner {
+  position: relative;
+  width: 0;
+  height: 0;
+  border-right: 8px solid transparent;
+  border-bottom: 15px solid var(--muted);
+  border-left: 8px solid transparent;
+  border-top: 0;
+  border-radius: 0;
+  animation: none;
+}
+.connecting-state.error .spinner::before {
+  position: absolute;
+  top: 4px;
+  left: -2px;
+  color: var(--device-bg);
+  content: "!";
+  font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.device-pane.screen-empty #screen {
+  opacity: 0;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.viewer.top .device-pane {
+  border-right: 0;
+}
+#screen {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+video#screen,
+img#screen {
+  object-fit: contain;
+}
+video#screen,
+video.screen-next {
+  background: var(--device-bg);
+}
+video.screen-next {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: var(--log-grid-columns, 190px 96px minmax(120px, 210px) minmax(120px, 240px) 24px minmax(240px, 1fr));
+  column-gap: 12px;
+  min-height: 18px;
+  padding: 0 12px;
+  border-left: 3px solid transparent;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#log.nowrap .row {
+  white-space: pre;
+  word-break: normal;
+}
+.row:hover { background: rgba(255, 255, 255, 0.045); }
+.time {
+  color: var(--muted);
+  padding-left: 8px;
+  padding-right: 18px;
+}
+.time, .process, .tag, .package, .priority {
+  white-space: nowrap;
+}
+.tag, .package {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.message {
+  min-width: 0;
+}
+.V { color: var(--verbose); border-left-color: var(--verbose); }
+.D { color: var(--debug); border-left-color: var(--debug); }
+.I { color: var(--info); border-left-color: var(--info); }
+.W { color: var(--warn); border-left-color: var(--warn); }
+.E, .F { color: var(--error); border-left-color: var(--error); }
+.A { color: var(--assert); border-left-color: var(--assert); }
+.hidden { display: none; }
+.device-options-wrap,
+.log-options-wrap {
+  position: relative;
+}
+.overflow-action .button-label {
+  display: none;
+}
+.options-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: none;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+.options-menu.open {
+  display: grid;
+  gap: 6px;
+}
+.options-row,
+.menu-button,
+.column-menu label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 6px;
+}
+.options-row {
+  justify-content: space-between;
+}
+.options-row input[type="number"] {
+  width: 88px;
+  flex: 0 0 auto;
+}
+.menu-button {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+}
+.options-menu .overflow-action {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 8px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+}
+.options-menu .overflow-action .button-label {
+  display: inline;
+}
+.menu-button.active,
+.options-menu .overflow-action.active {
+  border-color: var(--accent);
+}
+.menu-button svg,
+.options-menu .overflow-action svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+.menu-section-title {
+  padding: 4px 6px 0;
+  color: var(--muted);
+}
+.column-menu {
+  display: grid;
+  gap: 2px;
+}
+.column-menu label {
+  white-space: nowrap;
+}
+.column-menu input {
+  width: 14px;
+  height: 14px;
+}
+:root.hide-time .time,
+:root.hide-process .process,
+:root.hide-tag .tag,
+:root.hide-package .package,
+:root.hide-level .priority {
+  display: none;
+}
+@media (max-width: 900px) {
+  .viewer.top {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, min(var(--device-size, 40vh), calc(100dvh - 120px))) 6px minmax(0, 1fr);
+  }
+  .viewer.top.hide-device {
+    grid-template-rows: 0 0 minmax(0, 1fr);
+  }
+  .viewer.top.hide-device .log-section {
+    grid-row: 1 / -1;
+  }
+  .viewer.top.hide-log {
+    grid-template-rows: minmax(0, 1fr) 0 0;
+  }
+  .viewer.top.hide-log .device-section {
+    grid-row: 1 / -1;
+  }
+  .viewer.hide-device.hide-log {
+    grid-template-rows: 1fr;
+  }
+  .viewer.top .splitter { cursor: row-resize; }
+  .viewer.top .device-pane {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+</style>
+</head>
+<body>
+<div id="connectionBanner" class="connection-banner" role="alert">Viewer connection lost</div>
+<div id="buttonTooltip" class="button-tooltip" role="tooltip"></div>
+<div id="viewer" class="viewer">
+  <section id="deviceSection" class="device-section" aria-label="Android emulator">
+    <div class="device-toolbar">
+      <button data-key="KEYCODE_BACK" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="10" aria-label="Back" title="Back" data-tooltip="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        <span class="button-label">Back</span>
+      </button>
+      <button data-key="KEYCODE_HOME" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="10" aria-label="Home" title="Home" data-tooltip="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>
+        <span class="button-label">Home</span>
+      </button>
+      <button data-key="KEYCODE_APP_SWITCH" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="20" aria-label="Overview" title="Overview" data-tooltip="Overview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8"></rect></svg>
+        <span class="button-label">Overview</span>
+      </button>
+      <button data-key="KEYCODE_POWER" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="60" aria-label="Power" title="Power" data-tooltip="Power">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"></path><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"></path></svg>
+        <span class="button-label">Power</span>
+      </button>
+      <button data-key="KEYCODE_VOLUME_DOWN" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="70" aria-label="Volume down" title="Volume down" data-tooltip="Volume down">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6h4l5 4V5L9 9z"></path><path d="M18 10l3 4"></path><path d="M21 10l-3 4"></path></svg>
+        <span class="button-label">Volume down</span>
+      </button>
+      <button data-key="KEYCODE_VOLUME_UP" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="70" aria-label="Volume up" title="Volume up" data-tooltip="Volume up">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6h4l5 4V5L9 9z"></path><path d="M18 9v6"></path><path d="M15 12h6"></path></svg>
+        <span class="button-label">Volume up</span>
+      </button>
+      <button data-rotate="left" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="80" aria-label="Rotate left" title="Rotate left" data-tooltip="Rotate left">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v4"></path><path d="M5 4l5 5"></path><path d="M7 13a5 5 0 1 0 4-8"></path></svg>
+        <span class="button-label">Rotate left</span>
+      </button>
+      <button data-rotate="right" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="80" aria-label="Rotate right" title="Rotate right" data-tooltip="Rotate right">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v4"></path><path d="M19 4l-5 5"></path><path d="M17 13a5 5 0 1 1-4-8"></path></svg>
+        <span class="button-label">Rotate right</span>
+      </button>
+      <button id="screenshot" class="icon-button overflow-action" data-overflow-group="device" data-overflow-priority="90" aria-label="Save screenshot" title="Save screenshot" data-tooltip="Save screenshot">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10"></path><path d="M7 17h10"></path><path d="M7 7v10"></path><path d="M17 7v10"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        <span class="button-label">Save screenshot</span>
+      </button>
+      <div class="device-options-wrap">
+        <button id="deviceOptions" class="icon-button" aria-label="More emulator options" aria-expanded="false" title="More emulator options" data-tooltip="More emulator options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>
+        </button>
+        <div id="deviceOptionsMenu" class="options-menu"></div>
+      </div>
+    </div>
+    <div id="devicePane" class="device-pane" tabindex="0" role="application" aria-label="Emulator screen. Click to focus, then type to send keyboard input to the emulator.">
+      <div id="connectingState" class="connecting-state" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="connectingText">Loading emulator screen</span>
+      </div>
+      <video id="screen" autoplay muted playsinline preload="auto"></video>
+    </div>
+  </section>
+  <div id="splitter" class="splitter" role="separator" aria-label="Resize emulator and logcat panes"></div>
+  <section id="logSection" class="log-section" aria-label="Logcat">
+    <div class="toolbar">
+      <div class="filter-wrap">
+        <input id="filter" type="text" placeholder="Filter text, tag, or regex">
+        <span id="status" class="status">0/0</span>
+      </div>
+      <select id="level">
+        <option value="">All levels</option>
+        <option value="V">Verbose+</option>
+        <option value="D">Debug+</option>
+        <option value="I">Info+</option>
+        <option value="W" selected>Warn+</option>
+        <option value="E">Error+</option>
+      </select>
+      <button id="auto" class="icon-button active overflow-action" data-overflow-group="log" data-overflow-priority="50" aria-label="Follow latest logs" title="Follow latest logs" data-tooltip="Follow latest logs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v14"></path><path d="m6 12 6 6 6-6"></path><path d="M5 21h14"></path></svg>
+        <span class="button-label">Follow latest logs</span>
+      </button>
+      <button id="clear" class="icon-button overflow-action" data-overflow-group="log" data-overflow-priority="60" aria-label="Clear logs" title="Clear logs" data-tooltip="Clear logs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"></path><path d="M9 7V5h6v2"></path><path d="M8 10v8"></path><path d="M12 10v8"></path><path d="M16 10v8"></path><path d="M7 7l1 14h8l1-14"></path></svg>
+        <span class="button-label">Clear logs</span>
+      </button>
+      <button id="wrap" class="icon-button overflow-action" data-overflow-group="log" data-overflow-priority="70" aria-label="Toggle word wrap" title="Toggle word wrap" data-tooltip="Toggle word wrap">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12a4 4 0 0 1 0 8H9"></path><path d="m12 12-3 3 3 3"></path><path d="M4 17h3"></path></svg>
+        <span class="button-label">Word wrap</span>
+      </button>
+      <button id="dump" class="icon-button overflow-action" data-overflow-group="log" data-overflow-priority="80" aria-label="Save log dump" title="Save log dump" data-tooltip="Save log dump">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v6h8V4"></path><path d="M8 20v-6h8v6"></path></svg>
+        <span class="button-label">Save log dump</span>
+      </button>
+      <div class="log-options-wrap">
+        <button id="logOptions" class="icon-button" aria-label="More Logcat options" aria-expanded="false" title="More Logcat options" data-tooltip="More Logcat options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>
+        </button>
+        <div id="logOptionsMenu" class="options-menu">
+          <div class="menu-section-title" data-menu-extra>Display</div>
+          <label class="options-row">Log limit <input id="maxLines" type="number" min="1" step="100" value="5000" placeholder="Max lines" title="Max lines; clear for unlimited"></label>
+          <div class="menu-section-title">Columns</div>
+          <div id="columnMenu" class="column-menu">
+            <label><input type="checkbox" data-column="time" checked>Time</label>
+            <label><input type="checkbox" data-column="process" checked>Process</label>
+            <label><input type="checkbox" data-column="tag" checked>Tag</label>
+            <label><input type="checkbox" data-column="package" checked>Package</label>
+            <label><input type="checkbox" data-column="level" checked>Level</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <main id="log"></main>
+  </section>
+</div>
+<div class="window-bar" aria-label="Visible windows">
+  <button id="layout" class="icon-button window-button" aria-label="Move emulator above logcat" title="Move emulator above logcat" data-tooltip="Move emulator above logcat">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v6H4z"></path><path d="M4 15h16v4H4z"></path></svg>
+    Layout
+  </button>
+  <button id="toggleDevice" class="icon-button window-button active" aria-label="Show or hide emulator" title="Show or hide emulator" data-tooltip="Show or hide emulator">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M10 18h4"></path></svg>
+    Emulator
+  </button>
+  <button id="toggleLog" class="icon-button window-button active" aria-label="Show or hide logcat" title="Show or hide logcat" data-tooltip="Show or hide logcat">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"></path><path d="M5 12h14"></path><path d="M5 17h10"></path></svg>
+    Logcat
+  </button>
+  <button id="theme" class="icon-button window-button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme" data-tooltip="Toggle light or dark theme">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2"></path><path d="M12 19v2"></path><path d="m4.22 4.22 1.42 1.42"></path><path d="m18.36 18.36 1.42 1.42"></path><path d="M3 12h2"></path><path d="M19 12h2"></path><path d="m4.22 19.78 1.42-1.42"></path><path d="m18.36 5.64 1.42-1.42"></path><circle cx="12" cy="12" r="4"></circle></svg>
+    Theme
+  </button>
+  <span class="spacer"></span>
+</div>
+<script src="emulator_qa_input.js"></script>
+<script src="emulator_qa_viewer.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Android Emulator Manager"
+  short_description: "Lease and recycle local Android emulator clones"
+  default_prompt: "Use $android-emulator-manager as the local-clone leasing layer for $android-emulator-qa, then release the leased clone when QA is done."
+policy:
+  allow_implicit_invocation: false

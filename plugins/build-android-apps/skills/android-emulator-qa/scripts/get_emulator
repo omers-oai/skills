@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BROKER="$SCRIPT_DIR/../../android-robo-qa/scripts/robo_qa_broker.py"
+
+if [[ ! -f "$BROKER" ]]; then
+  echo "android-robo-qa is not bundled with this plugin yet." >&2
+  exit 1
+fi
+
+exec python3 "$BROKER" lease-shell-env "$@"

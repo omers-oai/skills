@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROBO_ADB="$SCRIPT_DIR/../../android-robo-qa/scripts/adb"
+ROBO_SCRIPT_DIR="$(cd "$(dirname "$ROBO_ADB")" 2>/dev/null && pwd || true)"
+
+find_sdk_adb() {
+  local sdk_root=""
+  local candidate=""
+  for sdk_root in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}"; do
+    [[ -n "$sdk_root" ]] || continue
+    candidate="$sdk_root/platform-tools/adb"
+    if [[ -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+find_real_adb() {
+  local path_entry=""
+  local candidate=""
+  local resolved_entry=""
+  local previous_ifs="$IFS"
+
+  candidate="$(find_sdk_adb || true)"
+  if [[ -n "$candidate" ]]; then
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+
+  IFS=':'
+  for path_entry in $PATH; do
+    [[ -n "$path_entry" ]] || continue
+    resolved_entry="$(cd "$path_entry" 2>/dev/null && pwd -P || true)"
+    [[ -n "$resolved_entry" ]] || continue
+    [[ "$resolved_entry" == "$SCRIPT_DIR" ]] && continue
+    [[ "$resolved_entry" == "$ROBO_SCRIPT_DIR" ]] && continue
+    candidate="$resolved_entry/adb"
+    if [[ -x "$candidate" ]]; then
+      IFS="$previous_ifs"
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  IFS="$previous_ifs"
+  return 1
+}
+
+robo_backing_requested() {
+  case "${ANDROID_EMULATOR_QA_BACKING_SOURCE:-}" in
+    robo|robolectric)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+enable_robo_context() {
+  export ANDROID_ROBO_QA_FAKE_ADB="1"
+  export ANDROID_ROBO_QA_AUTO_LEASE="1"
+  export ANDROID_EMULATOR_QA_BACKING_SOURCE="robo"
+}
+
+if robo_backing_requested; then
+  enable_robo_context
+fi
+
+if [[ "${ANDROID_ROBO_QA_FAKE_ADB:-}" == "1" || -n "${ANDROID_ROBO_QA_ADB_REGISTRY:-}" || -n "${ANDROID_ROBO_QA_LEASE_ID:-}" ]]; then
+  if [[ ! -x "$ROBO_ADB" ]]; then
+    echo "Robo backing requested, but android-robo-qa is not bundled with this plugin yet." >&2
+    exit 1
+  fi
+  exec "$ROBO_ADB" "$@"
+fi
+
+if [[ -n "${ANDROID_EMULATOR_QA_REAL_ADB:-}" ]]; then
+  exec "$ANDROID_EMULATOR_QA_REAL_ADB" "$@"
+fi
+
+REAL_ADB="$(find_real_adb || true)"
+if [[ -z "$REAL_ADB" ]]; then
+  echo "No real adb executable found outside $SCRIPT_DIR. Set ANDROID_EMULATOR_QA_REAL_ADB." >&2
+  exit 1
+fi
+
+exec "$REAL_ADB" "$@"
